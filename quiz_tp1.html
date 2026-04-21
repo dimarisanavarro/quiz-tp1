@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>TP1 — Rediseño de Productos</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F5F3EE;
+    --surface: #FFFFFF;
+    --border: rgba(0,0,0,0.1);
+    --text: #1A1A18;
+    --muted: #6B6B67;
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark: #0F6E56;
+    --red: #D85A30;
+    --red-light: #FAECE7;
+    --amber: #BA7517;
+    --amber-light: #FAEEDA;
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .container { width: 100%; max-width: 520px; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── HEADER STRIP ── */
+  .strip {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1rem;
+    padding: 0.6rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 13px;
+  }
+  .strip-label { color: var(--muted); }
+  .strip-score { font-weight: 600; color: var(--text); font-family: 'DM Mono', monospace; }
+
+  /* ── TIMER RING ── */
+  .timer-wrap {
+    position: relative; width: 44px; height: 44px; flex-shrink: 0;
+  }
+  .timer-svg { transform: rotate(-90deg); }
+  .timer-track { fill: none; stroke: var(--border); stroke-width: 3; }
+  .timer-fill {
+    fill: none; stroke: var(--green); stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 113;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1s linear, stroke 0.3s;
+  }
+  .timer-fill.urgent { stroke: var(--red); }
+  .timer-num {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; font-family: 'DM Mono', monospace;
+  }
+  .timer-num.urgent { color: var(--red); }
+
+  /* ── PROGRESS ── */
+  .prog-track {
+    height: 4px; background: var(--border);
+    border-radius: 2px; margin-bottom: 1rem; overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%; background: var(--green);
+    border-radius: 2px; transition: width 0.5s ease;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .section-pill {
+    display: inline-block;
+    font-size: 11px; font-weight: 500; letter-spacing: .04em;
+    padding: 3px 8px; border-radius: 20px;
+    background: var(--blue-light); color: var(--blue);
+    margin-bottom: 0.75rem;
+    text-transform: uppercase;
+  }
+  .q-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .q-text { font-size: 15px; line-height: 1.55; font-weight: 500; margin-bottom: 1.1rem; }
+
+  /* ── OPTIONS ── */
+  .options { display: flex; flex-direction: column; gap: 0.55rem; }
+
+  .opt {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    cursor: pointer;
+    font-size: 14px; line-height: 1.45;
+    color: var(--text);
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    text-align: left; width: 100%;
+  }
+  .opt:hover:not(:disabled) { background: #ECEAE4; border-color: rgba(0,0,0,0.18); }
+  .opt:active:not(:disabled) { transform: scale(0.985); }
+
+  .opt-letter {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px; font-weight: 500;
+    color: var(--muted);
+    min-width: 16px; padding-top: 1px;
+  }
+
+  .opt.correct { background: var(--green-light); border-color: var(--green); }
+  .opt.correct .opt-letter { color: var(--green-dark); }
+  .opt.wrong { background: var(--red-light); border-color: var(--red); }
+  .opt.wrong .opt-letter { color: var(--red); }
+  .opt.dimmed { opacity: 0.38; }
+
+  /* ── FEEDBACK ── */
+  .feedback {
+    margin-top: 0.75rem; padding: 0.7rem 0.9rem;
+    border-radius: var(--radius-sm);
+    font-size: 13px; line-height: 1.5;
+    display: none;
+  }
+  .feedback.show { display: block; }
+  .feedback.ok { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green); }
+  .feedback.fail { background: var(--red-light); color: var(--red); border: 1px solid var(--red); }
+
+  /* ── NEXT BTN ── */
+  .next-btn {
+    width: 100%; padding: 0.8rem;
+    background: var(--text); color: #fff;
+    border: none; border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 500;
+    cursor: pointer;
+    margin-top: 0.75rem;
+    display: none;
+    transition: background 0.15s;
+  }
+  .next-btn.show { display: block; }
+  .next-btn:hover { background: #333; }
+
+  /* ── START SCREEN ── */
+  .start-top {
+    background: var(--text); color: #fff;
+    border-radius: var(--radius);
+    padding: 2rem 1.5rem;
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+  .start-top h1 { font-size: 22px; font-weight: 600; margin-bottom: 0.4rem; }
+  .start-top p { font-size: 14px; opacity: 0.65; line-height: 1.6; }
+
+  .form-group { margin-bottom: 0.9rem; }
+  .form-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .form-group input {
+    width: 100%; padding: 0.7rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; color: var(--text);
+    background: var(--surface);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus { border-color: var(--green); }
+
+  .start-btn {
+    width: 100%; padding: 0.85rem;
+    background: var(--green); color: #fff;
+    border: none; border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 600;
+    cursor: pointer; margin-top: 0.5rem;
+    transition: background 0.15s;
+  }
+  .start-btn:hover { background: var(--green-dark); }
+  .start-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .info-row {
+    display: flex; gap: 8px; margin-bottom: 1rem;
+  }
+  .info-chip {
+    flex: 1; text-align: center;
+    padding: 0.6rem 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px; color: var(--muted);
+  }
+  .info-chip strong { display: block; font-size: 16px; color: var(--text); font-family: 'DM Mono', monospace; }
+
+  /* ── RESULT SCREEN ── */
+  .result-hero {
+    background: var(--text); color: #fff;
+    border-radius: var(--radius);
+    padding: 2rem 1.5rem;
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+  .result-hero .name { font-size: 14px; opacity: 0.55; margin-bottom: 0.25rem; }
+  .result-hero .score { font-size: 52px; font-weight: 600; font-family: 'DM Mono', monospace; line-height: 1; }
+  .result-hero .total { font-size: 14px; opacity: 0.55; margin-top: 0.2rem; }
+  .result-hero .grade { margin-top: 0.75rem; font-size: 16px; font-weight: 500; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem; }
+  .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.8rem; text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .answer-list { margin-bottom: 1rem; }
+  .answer-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot.ok { background: var(--green); }
+  .dot.fail { background: var(--red); }
+  .answer-item .q-snippet { flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .answer-item .pts { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; }
+  .pts.ok { color: var(--green); }
+  .pts.fail { color: var(--red); }
+
+  .retry-btn {
+    width: 100%; padding: 0.8rem;
+    background: transparent; color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 500;
+    cursor: pointer; margin-top: 0.5rem;
+    transition: background 0.15s;
+  }
+  .retry-btn:hover { background: var(--surface); }
+
+  .sending-msg {
+    text-align: center; font-size: 13px; color: var(--muted);
+    padding: 0.75rem; margin-bottom: 0.5rem;
+  }
+
+  @media (max-width: 400px) {
+    body { padding: 1rem 0.75rem 2rem; }
+    .q-text { font-size: 14px; }
+    .opt { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- ════════════ START ════════════ -->
+<div id="screen-start" class="screen active">
+  <div class="start-top">
+    <h1>TP1 — Rediseño de Productos</h1>
+    <p>Evaluación individual<br>Completá tus datos para comenzar</p>
+  </div>
+  <div class="info-row">
+    <div class="info-chip"><strong>20</strong>preguntas</div>
+    <div class="info-chip"><strong>0.5</strong>pts c/u</div>
+    <div class="info-chip"><strong>40s</strong>por pregunta</div>
+  </div>
+  <div class="card">
+    <div class="form-group">
+      <label>Nombre y apellido</label>
+      <input type="text" id="inp-nombre" placeholder="Ej: María González" autocomplete="name">
+    </div>
+    <div class="form-group">
+      <label>Email institucional</label>
+      <input type="email" id="inp-email" placeholder="usuario@universidad.edu.ar" autocomplete="email" inputmode="email">
+    </div>
+    <button class="start-btn" id="start-btn" onclick="startQuiz()">Comenzar evaluación →</button>
+  </div>
+</div>
+
+<!-- ════════════ QUIZ ════════════ -->
+<div id="screen-quiz" class="screen">
+  <div class="strip">
+    <span class="strip-label" id="q-counter">Pregunta 1 de 20</span>
+    <span class="strip-score" id="score-live">0.0 / 10</span>
+    <div class="timer-wrap">
+      <svg class="timer-svg" width="44" height="44" viewBox="0 0 44 44">
+        <circle class="timer-track" cx="22" cy="22" r="18"/>
+        <circle class="timer-fill" id="timer-ring" cx="22" cy="22" r="18"/>
+      </svg>
+      <div class="timer-num" id="timer-num">40</div>
+    </div>
+  </div>
+  <div class="prog-track"><div class="prog-fill" id="prog"></div></div>
+  <div class="card">
+    <div class="section-pill" id="section-tag"></div>
+    <div class="q-num" id="q-num-label">Pregunta 1</div>
+    <div class="q-text" id="q-text"></div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+  </div>
+  <button class="next-btn" id="next-btn" onclick="nextQuestion()">Siguiente →</button>
+</div>
+
+<!-- ════════════ RESULT ════════════ -->
+<div id="screen-result" class="screen">
+  <div class="result-hero">
+    <div class="name" id="res-name"></div>
+    <div class="score" id="res-score">0.0</div>
+    <div class="total">de 10 puntos</div>
+    <div class="grade" id="res-grade"></div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-num" id="st-ok" style="color:var(--green)">0</div><div class="stat-lbl">Correctas</div></div>
+    <div class="stat-box"><div class="stat-num" id="st-fail" style="color:var(--red)">0</div><div class="stat-lbl">Incorrectas</div></div>
+    <div class="stat-box"><div class="stat-num" id="st-time">0s</div><div class="stat-lbl">Tiempo</div></div>
+  </div>
+  <div class="sending-msg" id="sending-msg">Enviando resultados...</div>
+  <div class="answer-list" id="answer-list"></div>
+  <button class="retry-btn" onclick="resetQuiz()">Volver al inicio</button>
+</div>
+
+</div><!-- /container -->
+
+<script>
+const SHEETS_URL = "REEMPLAZAR_CON_TU_URL";
+
+const QUESTIONS = [
+  {s:"Proceso y requerimientos",t:"Según la Guía del TP1, ¿cuál es un requerimiento excluyente para el objeto de escritorio a rediseñar?",o:["Debe ser un objeto puramente estético","Debe poseer un mecanismo físico que transforme movimiento o fuerza","Debe ser un dispositivo electrónico de baja complejidad","Debe ser un objeto de escala supracorporal"],a:1},
+  {s:"Proceso y requerimientos",t:'En el esquema del Doble Diamante, la fase de "DEFINIR" se caracteriza por:',o:["Realizar una arqueología del objeto para ver cómo está hecho","Generar la mayor cantidad de bocetos posibles (divergencia)","El Hallazgo: identificar el mayor error del diseño actual para converger en un problema","Fabricar la maqueta de comprobación final"],a:2},
+  {s:"Proceso y requerimientos",t:'¿Qué representa la "Arqueología del Objeto" en la fase de DESCUBRIR?',o:["Una búsqueda de productos antiguos en museos","El análisis crítico de cómo está hecho el producto y qué siente el usuario al usarlo","El despiece técnico final para la documentación","La validación del modelo con tres usuarios potenciales"],a:1},
+  {s:"Proceso y requerimientos",t:"¿Cuál de estos objetos está prohibido para el TP1 según los criterios de seguridad?",o:["Una perforadora de papel","Un portacinta manual","Un abrecartas con forma de daga (elemento bélico/riesgoso)","Una abrochadora de escritorio"],a:2},
+  {s:"Lente 1 — Design Thinking",t:"El objetivo primordial del Lente 1 (Design Thinking) en este TP es:",o:["Optimizar el volumen del paquete para el transporte","Rediseñar priorizando la experiencia del usuario y el cambio de hábito hacia el cuidado del objeto","Eliminar el uso de pegamentos y adhesivos","Separar los nutrientes técnicos de los biológicos"],a:1},
+  {s:"Lente 1 — Design Thinking",t:"¿Cuál es la herramienta clave que debe presentar un equipo del Lente 1 para validar su proceso?",o:["Una tabla de uniones mecánicas","Una matriz de entradas y salidas de materiales","Un Mapa de Empatía y el diario del usuario con el producto","Un diagrama de flujo de nutrientes"],a:2},
+  {s:"Lente 1 — Design Thinking",t:"¿Qué se busca evaluar específicamente en la solución de interacción de este lente?",o:["La reducción del peso total del producto","La inclusión de señales visuales o de uso (afordancias) que faciliten el manejo del objeto","El uso de materiales con baja huella de carbono","La facilidad para separar componentes de diferentes materiales"],a:1},
+  {s:"Lente 1 — Design Thinking",t:'En Design Thinking, el "mindset" del diseñador implica:',o:["Asumir que el problema inicial es inamovible","Adoptar una mente de principiante, permaneciendo abierto y curioso sin asumir nada","Enfocarse exclusivamente en la factibilidad productiva","Evitar el testeo temprano para no confundir al usuario"],a:1},
+  {s:"Lente 2 — Ciclo de Vida",t:"¿Qué define al Análisis de Ciclo de Vida (ACV) como metodología?",o:["Es el estudio del producto únicamente desde que se vende hasta que se tira","Evalúa los impactos ambientales desde la extracción de materias primas hasta la disposición final (Cuna a la Tumba)","Se enfoca solamente en la estética y el costo de fabricación","Es una herramienta para generar obsolescencia programada"],a:1},
+  {s:"Lente 2 — Ciclo de Vida",t:"La misión del rediseño bajo el Lente 2 (ACV) se centra en:",o:["Generar empatía emocional con el comprador","Tomar decisiones basadas en datos duros: menos material, menos peso y optimización de volumen","Crear productos que se conviertan en alimento biológico","Documentar la historia cultural del objeto"],a:1},
+  {s:"Lente 2 — Ciclo de Vida",t:'¿Qué es un "punto crítico" en un estudio de ACV simplificado?',o:["El momento en que el usuario decide tirar el producto","La etapa del ciclo de vida que genera el mayor impacto ambiental (ej: el transporte o la extracción)","Un error en el mecanismo físico del objeto","El cumplimiento de la normativa ISO 9001"],a:1},
+  {s:"Lente 2 — Ciclo de Vida",t:"En este lente, ¿cómo se demuestra una optimización cuantitativa?",o:["Mediante un dibujo artístico del producto","Reduciendo el número de piezas, el peso o la huella de carbono del material seleccionado","Aumentando la complejidad del mecanismo físico","Cambiando el color del producto para que parezca ecológico"],a:1},
+  {s:"Lente 3 — Cradle to Cradle",t:"¿Cuál es el principio fundamental de Cradle to Cradle (C2C)?",o:["Reducir el consumo de energía un 10%","Basura = Alimento: eliminar el concepto de residuo diseñando para ciclos cerrados","Crear productos que duren para siempre sin romperse","Cumplir con las regulaciones de vertederos municipales"],a:1},
+  {s:"Lente 3 — Cradle to Cradle",t:'Según el metabolismo C2C, un "Nutriente Técnico" es aquel que:',o:["Vuelve a la tierra y se biodegrada de forma segura","Se mantiene en ciclos industriales de alta calidad sin perder valor (tecnosfera)","Es un producto químico tóxico que debe ser regulado","Es un material reciclado que pierde calidad en cada ciclo (downcycling)"],a:1},
+  {s:"Lente 3 — Cradle to Cradle",t:'Un "Híbrido Monstruoso" en la terminología C2C es:',o:["Un producto con un mecanismo físico muy complejo","Una mezcla de materiales técnicos y biológicos que no pueden separarse ni recuperarse","Un objeto que utiliza energía solar y eólica a la vez","Un envase que contiene semillas en su interior"],a:1},
+  {s:"Lente 3 — Cradle to Cradle",t:'¿Qué diferencia al "Supraciclado" (Upcycling) del reciclaje convencional?',o:["El supraciclado es más barato pero de menor calidad","El supraciclado mantiene o aumenta la calidad de las materias primas en ciclos cerrados","El supraciclado solo se aplica a materiales biológicos","No hay diferencia, son sinónimos"],a:1},
+  {s:"Lente 4 — Desensamble",t:"La misión principal del Lente 4 (Diseño para el Desensamble - DfD) es:",o:["Lograr que el producto sea biodegradable","Que el producto sea fácil de entender, abrir y desarmar sin uniones irreversibles","Utilizar la mayor cantidad de piezas posibles para asegurar robustez","Que el usuario necesite herramientas especiales de fábrica para abrirlo"],a:1},
+  {s:"Lente 4 — Desensamble",t:"¿Qué tipo de uniones deben eliminarse por completo en este lente metodológico?",o:["Tornillos y tuercas","Uniones mecánicas visibles","Adhesivos, pegamentos y soldaduras plásticas (uniones irreversibles)","Piezas de encastre a presión (clips)"],a:2},
+  {s:"Lente 4 — Desensamble",t:"¿Cuál es un parámetro de éxito para la accesibilidad en el desensamble?",o:["Que las piezas que más se desgastan sean las últimas en poder extraerse","Que las piezas de desgaste o materiales diferentes sean las primeras en salir en la secuencia de desarmado","Que el producto requiera ser destruido para ver su interior","Que el manual de instrucciones tenga más de 50 páginas"],a:1},
+  {s:"Lente 4 — Desensamble",t:'La "Estandarización de herramientas" en el Lente 4 implica que:',o:["El producto solo se desarma en talleres autorizados","Se debe poder desarmar con herramientas comunes (destornillador estándar, llaves Allen) o con las manos","Cada tornillo debe tener una cabeza de forma diferente por seguridad","No se requieren herramientas porque el objeto no debe abrirse"],a:1}
+];
+
+const LETTERS = ['a','b','c','d'];
+const TIME = 40;
+const circumference = 2 * Math.PI * 18;
+
+let nombre='', email='', current=0, score=0, correct=0, wrong=0;
+let answered=false, timerID=null, timeLeft=0, startTime=0;
+let userAnswers=[];
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startQuiz(){
+  nombre = document.getElementById('inp-nombre').value.trim();
+  email  = document.getElementById('inp-email').value.trim();
+  if(!nombre || !email){ alert('Por favor completá nombre y email.'); return; }
+  if(!email.includes('@')){ alert('Ingresá un email válido.'); return; }
+  current=0; score=0; correct=0; wrong=0; userAnswers=[];
+  startTime = Date.now();
+  showScreen('screen-quiz');
+  loadQuestion();
+}
+
+function loadQuestion(){
+  answered = false;
+  const q = QUESTIONS[current];
+  document.getElementById('q-counter').textContent = `Pregunta ${current+1} de ${QUESTIONS.length}`;
+  document.getElementById('score-live').textContent = `${score.toFixed(1)} / 10`;
+  document.getElementById('q-num-label').textContent = `Pregunta ${current+1}`;
+  document.getElementById('section-tag').textContent = q.s;
+  document.getElementById('q-text').textContent = q.t;
+  document.getElementById('prog').style.width = ((current/QUESTIONS.length)*100)+'%';
+
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback'; fb.textContent='';
+  const nb = document.getElementById('next-btn');
+  nb.className='next-btn';
+
+  const opts = document.getElementById('options');
+  opts.innerHTML='';
+  q.o.forEach((o,i)=>{
+    const btn = document.createElement('button');
+    btn.className='opt';
+    btn.innerHTML=`<span class="opt-letter">${LETTERS[i]})</span><span>${o}</span>`;
+    btn.onclick=()=>selectAnswer(i);
+    opts.appendChild(btn);
+  });
+
+  startTimer();
+}
+
+function startTimer(){
+  clearInterval(timerID);
+  timeLeft=TIME;
+  updateTimerUI();
+  timerID = setInterval(()=>{
+    timeLeft--;
+    updateTimerUI();
+    if(timeLeft<=0){ clearInterval(timerID); if(!answered) timeOut(); }
+  },1000);
+}
+
+function updateTimerUI(){
+  const pct = timeLeft/TIME;
+  const offset = circumference*(1-pct);
+  const ring = document.getElementById('timer-ring');
+  const num  = document.getElementById('timer-num');
+  ring.style.strokeDashoffset = offset;
+  ring.className = 'timer-fill' + (timeLeft<=8?' urgent':'');
+  num.textContent = timeLeft;
+  num.className = 'timer-num' + (timeLeft<=8?' urgent':'');
+}
+
+function selectAnswer(idx){
+  if(answered) return;
+  answered=true;
+  clearInterval(timerID);
+  const q = QUESTIONS[current];
+  const btns = document.querySelectorAll('.opt');
+  btns.forEach((b,i)=>{
+    b.disabled=true;
+    if(i===q.a) b.classList.add('correct');
+    else if(i===idx && idx!==q.a) b.classList.add('wrong');
+    else b.classList.add('dimmed');
+  });
+  const ok = idx===q.a;
+  userAnswers.push({qi:current, chose:idx, ok});
+  if(ok){ score+=0.5; correct++; }
+  else { wrong++; }
+  document.getElementById('score-live').textContent=`${score.toFixed(1)} / 10`;
+  const fb=document.getElementById('feedback');
+  if(ok){
+    fb.className='feedback show ok';
+    fb.textContent='✓ Correcto — +0.5 puntos';
+  } else {
+    fb.className='feedback show fail';
+    fb.textContent=`✗ Incorrecto — Respuesta correcta: ${LETTERS[q.a]}) ${q.o[q.a]}`;
+  }
+  const nb=document.getElementById('next-btn');
+  nb.className='next-btn show';
+  nb.textContent = current<QUESTIONS.length-1 ? 'Siguiente →' : 'Ver resultados →';
+}
+
+function timeOut(){
+  answered=true;
+  const q=QUESTIONS[current];
+  document.querySelectorAll('.opt').forEach((b,i)=>{
+    b.disabled=true;
+    if(i===q.a) b.classList.add('correct');
+    else b.classList.add('dimmed');
+  });
+  userAnswers.push({qi:current, chose:-1, ok:false});
+  wrong++;
+  const fb=document.getElementById('feedback');
+  fb.className='feedback show fail';
+  fb.textContent=`Tiempo agotado — Respuesta correcta: ${LETTERS[q.a]}) ${q.o[q.a]}`;
+  const nb=document.getElementById('next-btn');
+  nb.className='next-btn show';
+  nb.textContent = current<QUESTIONS.length-1 ? 'Siguiente →' : 'Ver resultados →';
+}
+
+function nextQuestion(){
+  if(current<QUESTIONS.length-1){ current++; loadQuestion(); }
+  else showResults();
+}
+
+function showResults(){
+  const elapsed = Math.round((Date.now()-startTime)/1000);
+  const pct=score/10;
+  let grade='';
+  if(pct>=0.9) grade='⭐ Excelente';
+  else if(pct>=0.7) grade='Muy bueno';
+  else if(pct>=0.6) grade='Aprobado';
+  else grade='Desaprobado';
+
+  document.getElementById('res-name').textContent = nombre;
+  document.getElementById('res-score').textContent = score.toFixed(1);
+  document.getElementById('res-grade').textContent = grade;
+  document.getElementById('st-ok').textContent = correct;
+  document.getElementById('st-fail').textContent = wrong;
+  const m=Math.floor(elapsed/60), s=elapsed%60;
+  document.getElementById('st-time').textContent = m>0?`${m}m ${s}s`:`${s}s`;
+
+  const list=document.getElementById('answer-list');
+  list.innerHTML='';
+  userAnswers.forEach((a,i)=>{
+    const q=QUESTIONS[a.qi];
+    const div=document.createElement('div');
+    div.className='answer-item';
+    const snippet=q.t.length>52?q.t.substring(0,52)+'…':q.t;
+    div.innerHTML=`<div class="dot ${a.ok?'ok':'fail'}"></div><span class="q-snippet">${i+1}. ${snippet}</span><span class="pts ${a.ok?'ok':'fail'}">${a.ok?'+0.5':'0.0'}</span>`;
+    list.appendChild(div);
+  });
+
+  showScreen('screen-result');
+  sendToSheets(elapsed, grade);
+}
+
+function sendToSheets(elapsed, grade){
+  const msg=document.getElementById('sending-msg');
+  msg.textContent='Enviando resultados a la planilla...';
+
+  const detalle = userAnswers.map((a,i)=>{
+    const q=QUESTIONS[a.qi];
+    return `P${i+1}:${a.ok?'OK':'MAL'}(${a.chose>=0?LETTERS[a.chose]:'tiempo'})`;
+  }).join(' | ');
+
+  const payload = {
+    nombre, email,
+    puntaje: score.toFixed(1),
+    correctas: correct,
+    incorrectas: wrong,
+    nota: grade.replace('⭐ ',''),
+    tiempo: elapsed,
+    fecha: new Date().toLocaleString('es-AR'),
+    detalle
+  };
+
+  if(SHEETS_URL==="REEMPLAZAR_CON_TU_URL"){
+    msg.textContent='⚠ Configurá la URL de Google Sheets para guardar resultados.';
+    return;
+  }
+
+  fetch(SHEETS_URL, {
+    method:'POST',
+    mode:'no-cors',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  }).then(()=>{
+    msg.textContent='✓ Resultados enviados correctamente.';
+  }).catch(()=>{
+    msg.textContent='No se pudieron enviar los resultados (verificá conexión).';
+  });
+}
+
+function resetQuiz(){
+  document.getElementById('inp-nombre').value='';
+  document.getElementById('inp-email').value='';
+  showScreen('screen-start');
+}
+</script>
+</body>
+</html>
